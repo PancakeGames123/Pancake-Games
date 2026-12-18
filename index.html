@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pancake Games</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='8' y='41' width='48' height='14' rx='7' fill='%23F6C453' stroke='%232B1608' stroke-width='3.5'/%3E%3Crect x='11' y='29' width='42' height='14' rx='7' fill='%23F6C453' stroke='%232B1608' stroke-width='3.5'/%3E%3Crect x='14' y='17' width='36' height='14' rx='7' fill='%23F6C453' stroke='%232B1608' stroke-width='3.5'/%3E%3Cpath d='M17 22c0-3 3-4 7-4h16c4 0 7 1 7 4 0 3-2 3-3 3v4c0 2-3 2-3 0v-3h-4v6c0 2-3 2-3 0v-6H25v3c0 2-3 2-3 0v-4c-3 0-5 0-5-3z' fill='%23E8730C'/%3E%3Crect x='25' y='6' width='14' height='10' rx='2.5' fill='%23FFE35C' stroke='%232B1608' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="logo.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main class="wrap" id="home">
+  <header class="hero">
+    <h1 class="logo"><span class="sr">Pancake Games</span></h1>
+    <p class="lede">Pick a game to play.</p>
+    <div class="tools">
+      <form class="search" role="search" id="search-form">
+        <label class="sr" for="q">Search games</label>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+        <input id="q" type="search" placeholder="Search games" autocomplete="off" enterkeyhint="search">
+      </form>
+      <button class="pill" id="arrange" type="button" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg>
+        <span>Arrange</span>
+      </button>
+    </div>
+    <div class="sorter" id="sorter" hidden>
+      <p>Drag an icon to move it, or use the arrows under it. Your order is saved in this browser.</p>
+      <div class="row">
+        <button class="btn alt sm" id="reset-order" type="button">Reset order</button>
+        <button class="btn sm" id="save-order" type="button">Save for everyone</button>
+      </div>
+      <p class="note" id="sorter-note" role="status"></p>
+    </div>
+  </header>
+  <ul class="icons" id="icons"></ul>
+  <div class="empty" id="empty" hidden>
+    <p id="empty-msg"></p>
+    <button class="btn" id="empty-reset" type="button">Show all games</button>
+  </div>
+</main>
+
+<footer class="foot" id="foot">
+  <div class="wrap"><p>Games belong to their creators.</p></div>
+</footer>
+
+<!-- The game player lives on this same page, so a game's address is just  .../#game-name -->
+<header class="top" id="top" hidden>
+  <div class="wrap bar">
+    <a class="back" href="#" data-home>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      All games
+    </a>
+    <a class="brand" href="#" data-home aria-label="Pancake Games, home"><span class="logo" role="img" aria-label="Pancake Games"></span></a>
+  </div>
+</header>
+
+<main class="stage" id="stage" hidden>
+  <div class="player" id="player" hidden>
+    <div class="screen" id="screen">
+      <iframe id="frame" title="Game" src="about:blank" allow="autoplay *; fullscreen *; gamepad *; clipboard-write *; clipboard-read *"></iframe>
+    </div>
+    <div class="info">
+      <span class="ico" id="ico"></span>
+      <div class="meta">
+        <h2 class="title" id="title"></h2>
+        <p class="credit" id="credit"></p>
+      </div>
+      <button class="fs" id="fs" type="button" aria-label="Fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        <span class="lbl">Fullscreen</span>
+      </button>
+    </div>
+  </div>
+  <div class="missing" id="missing" hidden>
+    <p>That game isn't on Pancake Games.</p>
+    <a class="btn" href="#" data-home>See all games</a>
+  </div>
+</main>
+<p class="hint" id="hint" hidden>Turn your phone sideways for a bigger screen.</p>
+
+<noscript><p class="wrap">Pancake Games needs JavaScript to list the games. Please turn it on and reload.</p></noscript>
+
+<script src="games.js"></script>
+<script>
+(function () {
+  'use strict';
+  var GAMES = ((window.PANCAKE || {}).games || []).map(function (g) {
+    // names are stored in games.js as separate letters; join them here, only while the page runs
+    var o = {}; for (var k in g) o[k] = g[k];
+    o.name = Array.isArray(g.title) ? g.title.join('') : String(g.title || '');
+    return o;
+  });
+  var list = document.getElementById('icons'), empty = document.getElementById('empty'), q = document.getElementById('q'), query = '';
+  var arrangeBtn = document.getElementById('arrange'), sorter = document.getElementById('sorter'), note = document.getElementById('sorter-note');
+  var KEY = 'pancake-order', arranging = false, drag = null;
+  var order = loadOrder();
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function slugs() { return GAMES.map(function (g) { return g.slug; }); }
+
+  // ---- the saved order (kept in this browser; ignored if games.js was reordered by hand) ----
+  function loadOrder() {
+    try {
+      var v = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!v || !Array.isArray(v.order) || !Array.isArray(v.base)) return [];
+      var now = slugs();
+      var a = v.base.filter(function (s) { return now.indexOf(s) > -1; });
+      var b = now.filter(function (s) { return v.base.indexOf(s) > -1; });
+      return a.join('|') === b.join('|') ? v.order : [];
+    } catch (e) { return []; }
+  }
+  function saveOrder() {
+    try {
+      if (order.length) localStorage.setItem(KEY, JSON.stringify({ base: slugs(), order: order }));
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  }
+  function sorted() {
+    var rank = {};
+    order.forEach(function (s, i) { rank['k' + s] = i; });
+    var has = function (g) { return ('k' + g.slug) in rank; };
+    return GAMES.filter(has).sort(function (a, b) { return rank['k' + a.slug] - rank['k' + b.slug]; })
+      .concat(GAMES.filter(function (g) { return !has(g); }));
+  }
+  function commit() {
+    order = Array.prototype.map.call(list.children, function (li) { return li.dataset.slug; });
+    saveOrder();
+  }
+
+  // ---- tiles ----
+  var CHEV = {
+    '-1': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+    '1': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'
+  };
+  function mover(g, dir) {
+    var b = el('button', 'mv'); b.type = 'button'; b.dataset.dir = dir;
+    b.setAttribute('aria-label', 'Move ' + g.name + (dir < 0 ? ' earlier' : ' later'));
+    b.innerHTML = CHEV[dir];
+    return b;
+  }
+  // Game names are built from separate letters (grouped by word so lines still only break between words).
+  // They look exactly like normal text; screen readers get the full name from the link's aria-label.
+  function nameEl(title, cls) {
+    var n = el('span', cls || 'name'); n.setAttribute('aria-hidden', 'true');
+    title.split(' ').forEach(function (word, i) {
+      if (i) n.appendChild(el('span', 's', ' '));
+      var w = el('span', 'w');
+      Array.from(word).forEach(function (ch) { w.appendChild(el('span', 'c', ch)); });
+      n.appendChild(w);
+    });
+    return n;
+  }
+  function tile(g) {
+    var li = el('li'); li.dataset.slug = g.slug;
+    var a = el('a', 'game'); a.href = '#' + encodeURIComponent(g.slug);
+    var ico = el('span', 'ico');
+    if (g.iconBg) ico.style.background = g.iconBg;
+    function letter() { ico.appendChild(el('span', 'initial', g.name.charAt(0))); }   // no picture: show the first letter
+    if (g.icon) {
+      var img = el('img'); img.src = encodeURI(g.icon); img.alt = ''; img.width = 140; img.height = 140; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false;
+      img.addEventListener('error', function () { img.remove(); letter(); });
+      ico.appendChild(img);
+    } else { letter(); }
+    a.setAttribute('aria-label', g.name); a.appendChild(ico); a.appendChild(nameEl(g.name));
+    li.appendChild(a);
+    var mvs = el('span', 'mvs'); mvs.appendChild(mover(g, -1)); mvs.appendChild(mover(g, 1));
+    li.appendChild(mvs);
+    return li;
+  }
+
+  // Tiles are added in small batches as the visitor scrolls (all at once only while arranging), so the page opens fast.
+  // Games themselves are never loaded until someone clicks one.
+  var BATCH = 18, queue = [], io = null;
+  var more = el('div'); more.setAttribute('aria-hidden', 'true'); more.style.height = '1px';
+  list.parentNode.insertBefore(more, empty);
+  function addMore(count) {
+    var frag = document.createDocumentFragment();
+    queue.splice(0, count).forEach(function (g) { frag.appendChild(tile(g)); });
+    list.appendChild(frag);
+    if (!queue.length && io) io.disconnect();
+  }
+
+  function render() {
+    var words = arranging ? [] : query.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = sorted().filter(function (g) {
+      var hay = (g.name + ' ' + (g.tags || []).join(' ')).toLowerCase();
+      return words.every(function (w) { return hay.indexOf(w) > -1; });
+    });
+    list.textContent = '';
+    queue = shown.slice();
+    if (io) { io.disconnect(); io = null; }
+    if (arranging || !('IntersectionObserver' in window)) { addMore(queue.length); }
+    else {
+      addMore(BATCH);
+      if (queue.length) {
+        io = new IntersectionObserver(function (en) {
+          if (!en[0].isIntersecting) return;
+          addMore(BATCH);
+          if (queue.length) { io.unobserve(more); io.observe(more); }   // still near the bottom? check again for the next batch
+        }, { rootMargin: '800px 0px' });
+        io.observe(more);
+      }
+    }
+    empty.hidden = shown.length > 0;
+    if (!shown.length) document.getElementById('empty-msg').textContent = GAMES.length ? 'No games match “' + query + '”.' : 'No games have been added yet.';
+    document.getElementById('empty-reset').hidden = !GAMES.length;
+  }
+
+  // ---- arrange mode ----
+  function setArranging(on) {
+    arranging = on;
+    document.body.classList.toggle('arranging', on);
+    arrangeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    arrangeBtn.querySelector('span').textContent = on ? 'Done' : 'Arrange';
+    sorter.hidden = !on; note.textContent = '';
+    q.disabled = on;
+    if (on) { q.value = ''; query = ''; }
+    render();
+  }
+  arrangeBtn.addEventListener('click', function () { setArranging(!arranging); });
+  document.getElementById('reset-order').addEventListener('click', function () {
+    order = []; saveOrder(); render(); note.textContent = 'Back to the original order.';
+  });
+
+  list.addEventListener('click', function (e) {
+    if (!arranging) {
+      var ga = e.target.closest('a.game');
+      if (ga && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); go(ga.parentNode.dataset.slug); }
+      return;
+    }
+    var mv = e.target.closest('.mv');
+    if (mv) {
+      var li = mv.closest('li'), dir = +mv.dataset.dir;
+      var sib = dir < 0 ? li.previousElementSibling : li.nextElementSibling;
+      if (sib) {
+        list.insertBefore(dir < 0 ? li : sib, dir < 0 ? sib : li);
+        commit();
+        note.textContent = li.querySelector('.name').textContent + ' moved ' + (dir < 0 ? 'earlier' : 'later') + '.';
+      }
+      mv.focus();
+      return;
+    }
+    if (e.target.closest('a.game')) e.preventDefault();      // no opening games while arranging
+  });
+
+  // dragging: a copy of the tile follows the pointer, the real tile slides to where you drop it
+  list.addEventListener('pointerdown', function (e) {
+    if (!arranging || e.button > 0) return;
+    var handle = e.target.closest('.ico'); if (!handle) return;
+    var li = handle.closest('li'), r = li.getBoundingClientRect();
+    e.preventDefault();
+    drag = { li: li, id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, ghost: null };
+    try { list.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  list.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.ghost) {
+      if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 6) return;
+      var g = drag.li.cloneNode(true);
+      g.className = 'ghost'; g.setAttribute('inert', ''); g.setAttribute('aria-hidden', 'true');
+      g.style.width = drag.li.offsetWidth + 'px';
+      document.body.appendChild(g);
+      drag.ghost = g; drag.li.classList.add('drag-origin');
+    }
+    drag.ghost.style.left = (e.clientX - drag.ox) + 'px';
+    drag.ghost.style.top = (e.clientY - drag.oy) + 'px';
+    var tiles = Array.prototype.slice.call(list.children), from = tiles.indexOf(drag.li);
+    for (var i = 0; i < tiles.length; i++) {
+      if (i === from) continue;
+      var b = tiles[i].getBoundingClientRect();
+      if (e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom) {
+        list.insertBefore(drag.li, i > from ? tiles[i].nextSibling : tiles[i]);
+        break;
+      }
+    }
+  });
+  function endDrag() {
+    if (!drag) return;
+    if (drag.ghost) { drag.ghost.remove(); drag.li.classList.remove('drag-origin'); commit(); }
+    try { list.releasePointerCapture(drag.id); } catch (err) {}
+    drag = null;
+  }
+  list.addEventListener('pointerup', endDrag);
+  list.addEventListener('pointercancel', endDrag);
+
+  // ---- "Save for everyone": a new games.js with this order, for the site folder ----
+  var HEAD = `/*
+  Pancake Games list. The home page and the play page both read this file.
+  "Update Games.bat" rebuilds it from the Game and Icons folders, so you do not need to edit it by hand.
+
+  What the update keeps from this file: the ORDER of the games, and any changes you make to
+  title, icon, ratio, tags, credit and iconBg. It adds new games at the end and removes games whose file is gone.
+
+  slug     short id (g1, g2, g3 ...), the same number as the game's file. Used only inside the site.
+           It never changes when you rename a game's file.
+  title    the name, written as separate letters, with " " between words, for example ["S","l","o","p","e"].
+           To change a name, change these letters.
+  icon     picture shown on the home page (square works best). Empty = first letter of the title.
+  path     the game's HTML file.
+  ratio    shape of the game screen. "16 / 9" suits most games; use "4 / 3" for older ones.
+  tags     optional extra words the search box will match.
+  credit   optional small line under the game's name.
+  iconBg   optional colour behind a see-through icon, for example "#FFFFFF" for white.
+  hash     filled in by "Update Games.bat". It lets the update recognise a game after you rename its file,
+           so the display name stays. Leave it alone.
+*/
+`;
+  function entryText(g) {
+    var L = [['slug', g.slug], ['title', Array.from(g.name)], ['icon', g.icon], ['path', g.path], ['ratio', g.ratio]].map(function (p) { return '      ' + JSON.stringify(p[0]) + ': ' + JSON.stringify(p[1] || ''); });
+    if (g.tags && g.tags.length) L.push('      "tags": [' + g.tags.map(function (t) { return JSON.stringify(t); }).join(', ') + ']');
+    if (g.credit) L.push('      "credit": ' + JSON.stringify(g.credit));
+    if (g.iconBg) L.push('      "iconBg": ' + JSON.stringify(g.iconBg));
+    if (g.hash) L.push('      "hash": ' + JSON.stringify(g.hash));
+    return '    {\n' + L.join(',\n') + '\n    }';
+  }
+  document.getElementById('save-order').addEventListener('click', function () {
+    var text = HEAD + 'window.PANCAKE = {\n  "games": [\n' + sorted().map(entryText).join(',\n') + '\n  ]\n};\n';
+    var url = URL.createObjectURL(new Blob([text], { type: 'text/javascript;charset=utf-8' }));
+    var a = document.createElement('a'); a.href = url; a.download = 'games.js';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    note.textContent = 'games.js downloaded. Put it in the Pancake Games folder, replacing the old games.js, so everyone sees this order.';
+  });
+
+  // ---- search ----
+  q.addEventListener('input', function () { query = q.value.trim(); render(); });
+  document.getElementById('search-form').addEventListener('submit', function (e) { e.preventDefault(); });
+  document.getElementById('empty-reset').addEventListener('click', function () { q.value = ''; query = ''; render(); q.focus(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && !arranging && !playing && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); }
+  });
+  // ---- clean home page address: /index.html shows as just / ----
+  try {
+    if (/\/index\.html$/i.test(location.pathname)) {
+      history.replaceState(null, '', location.pathname.replace(/index\.html$/i, '') + location.search + location.hash);
+    }
+  } catch (e) {}
+
+  // ---- the game player: same page, address is just  .../#game-name  (no play.html, no folders) ----
+  var $ = function (id) { return document.getElementById(id); };
+  var topBar = $('top'), stage = $('stage'), hint = $('hint'), homeEl = $('home'), footEl = $('foot');
+  var player = $('player'), screenEl = $('screen'), frame = $('frame'), pico = $('ico'), fsBtn = $('fs'), missing = $('missing');
+  var playing = false, shownSlug = null, homeScroll = 0;
+
+  function currentSlug() { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; } }
+  function showPlayView(on) {
+    document.body.classList.toggle('play', on);
+    homeEl.hidden = on; footEl.hidden = on;
+    topBar.hidden = !on; stage.hidden = !on; hint.hidden = !on;
+  }
+  function openGame(g) {
+    document.title = g.name + ' | Pancake Games';
+    var th = $('title'); th.textContent = ''; th.setAttribute('aria-label', g.name); th.appendChild(nameEl(g.name, 'tl'));   // same letter-by-letter name as on the home screen
+    $('credit').textContent = g.credit || '';
+    $('credit').hidden = !g.credit;
+    pico.textContent = ''; pico.style.background = g.iconBg || '';
+    function letter() { var s = document.createElement('span'); s.className = 'initial'; s.textContent = g.name.charAt(0); pico.appendChild(s); }
+    if (g.icon) {
+      var img = document.createElement('img');
+      img.src = encodeURI(g.icon); img.alt = ''; img.width = 52; img.height = 52;
+      img.addEventListener('error', function () { img.remove(); letter(); });
+      pico.appendChild(img);
+    } else { letter(); }
+    var m = /^\s*([\d.]+)\s*[\/:]\s*([\d.]+)\s*$/.exec(g.ratio || '16 / 9');
+    var rn = m ? parseFloat(m[1]) / parseFloat(m[2]) : 16 / 9;
+    player.style.setProperty('--ratio', g.ratio || '16 / 9');
+    player.style.setProperty('--rn', rn);
+    screenEl.style.setProperty('--rn', rn);
+    frame.title = g.name;
+    frame.src = encodeURI(g.path);
+    player.hidden = false;
+  }
+  function cleanUrl(game) {
+    // on a real website this is just the site's address; opened from a folder it keeps the file name so reloading still works
+    var p = location.pathname;
+    if (/^https?:$/.test(location.protocol)) p = p.replace(/index\.html$/i, '');
+    return p + location.search + (game ? '#' : '');
+  }
+  function route(slug) {
+    slug = slug || '';
+    if (!slug) {
+      if (!playing) return;
+      playing = false; shownSlug = null;
+      frame.src = 'about:blank';             // stop the game
+      showPlayView(false);
+      document.title = 'Pancake Games';
+      window.scrollTo(0, homeScroll);
+      return;
+    }
+    if (playing && slug === shownSlug) return;
+    if (!playing) homeScroll = window.scrollY || 0;
+    if (arranging) setArranging(false);
+    playing = true; shownSlug = slug;
+    showPlayView(true);
+    frame.src = 'about:blank';
+    player.hidden = true; missing.hidden = true;
+    var g = GAMES.filter(function (x) { return x.slug === slug; })[0];
+    if (!g) { document.title = 'Pancake Games'; missing.hidden = false; return; }
+    openGame(g);
+  }
+  function go(slug) {
+    // pushState keeps the Back button working. Home shows just the site address; any game shows the same  site/#  for every game
+    try { history.pushState({ game: slug }, '', cleanUrl(!!slug)); } catch (e) {}
+    route(slug);
+  }
+  function goHome() { go(''); }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-home]');
+    if (!a || e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); goHome();
+  });
+  window.addEventListener('popstate', function (e) { route((e.state && e.state.game) || currentSlug()); });
+  window.addEventListener('hashchange', function () {   // someone typed or pasted an old #game link: open it, then clean the address
+    var s = currentSlug();
+    if (s) { try { history.replaceState({ game: s }, '', cleanUrl(true)); } catch (e) {} route(s); }
+  });
+
+  frame.addEventListener('load', function () {
+    if (frame.getAttribute('src') === 'about:blank') return;
+    try { frame.focus(); frame.contentWindow.focus(); } catch (e) {}
+  });
+  if (!document.fullscreenEnabled) { fsBtn.hidden = true; }
+  fsBtn.addEventListener('click', function () {
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    var p = screenEl.requestFullscreen && screenEl.requestFullscreen();
+    if (p && p.catch) p.catch(function () {});
+    fsBtn.blur();
+  });
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement) { try { frame.focus(); frame.contentWindow.focus(); } catch (e) {} }
+  });
+
+  // ---- owner lock: the Arrange button only shows for the owner ----
+  // Press Ctrl+Shift+A, type the password, and Arrange appears in this browser. Press it again to lock.
+  // To change the password: replace OWNER_HASH with the number that hashPw('your password') gives (run it in the browser console).
+  var OWNER_HASH = '1641680819829734', LOCK_KEY = 'pancake-owner';
+  function hashPw(str) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return String(4294967296 * (2097151 & h2) + (h1 >>> 0));
+  }
+  function isOwner() { try { return localStorage.getItem(LOCK_KEY) === OWNER_HASH; } catch (e) { return false; } }
+  function applyLock() {
+    var on = isOwner();
+    arrangeBtn.hidden = !on;
+    if (!on && arranging) setArranging(false);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a')) return;
+    e.preventDefault();
+    if (isOwner()) { try { localStorage.removeItem(LOCK_KEY); } catch (err) {} applyLock(); return; }
+    var pw = window.prompt('Owner password:');
+    if (pw === null) return;
+    if (hashPw(pw) === OWNER_HASH) { try { localStorage.setItem(LOCK_KEY, OWNER_HASH); } catch (err) {} applyLock(); }
+    else window.alert('Wrong password.');
+  });
+  applyLock();
+  render();
+  // ask "Reload site?" before the page is reloaded or closed (the browser shows its own wording; it only asks after the visitor has clicked something on the page)
+  window.addEventListener('beforeunload', function (e) { e.preventDefault(); e.returnValue = ''; return ''; });
+
+  var firstSlug = currentSlug() || (history.state && history.state.game) || '';   // a reload on  site/#  reopens the same game            // an old link like /#slope opens that game once, then the address is cleaned
+  try { history.replaceState({ game: firstSlug }, '', cleanUrl(!!firstSlug)); } catch (e) {}
+  route(firstSlug);
+})();
+</script>
+<script>
+// Tab icon = the site logo (read from logo.css, drawn onto a square so it isn't squashed)
+(function () {
+  try {
+    var el = document.querySelector('.logo');
+    var m = el && /url\("?([^")]+)"?\)/.exec(getComputedStyle(el).backgroundImage);
+    if (!m) return;
+    var im = new Image();
+    im.onload = function () {
+      var c = document.createElement('canvas'); c.width = c.height = 64;
+      var s = Math.min(64 / im.naturalWidth, 64 / im.naturalHeight);
+      var w = im.naturalWidth * s, h = im.naturalHeight * s;
+      c.getContext('2d').drawImage(im, (64 - w) / 2, (64 - h) / 2, w, h);
+      var l = document.querySelector('link[rel="icon"]') || document.head.appendChild(document.createElement('link'));
+      l.rel = 'icon'; l.type = 'image/png'; l.href = c.toDataURL('image/png');
+    };
+    im.src = m[1];
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

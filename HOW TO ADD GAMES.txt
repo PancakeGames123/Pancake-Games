@@ -1,0 +1,51 @@
+HOW TO ADD A GAME TO PANCAKE GAMES
+
+1. Put the game's .html file in the "Game" folder.
+   (A game that is a whole folder works too: put the folder in "Game" with an index.html inside it.)
+
+2. Put a picture for it in the "Icons" folder. Give it the same name as the game file,
+   for example  slope.html  and  slope.png.
+   Square pictures look best. PNG, JPG, WEBP, GIF and SVG all work.
+
+3. Double-click  "Update Games.bat".
+   It lists every game in the Game folder, matches each one to its icon,
+   renames the new game and its picture to the next number (for example 30.html and 30.png),
+   and rebuilds games.js. Every game opens on the home page, and the address bar always just says pancakegames.com.
+
+4. Open (or refresh) index.html. The new game is on the home page.
+
+To remove a game, delete its file from the Game folder and run Update Games.bat again.
+
+TO CHANGE THE ORDER OF THE GAMES
+
+1. Open index.html and press "Arrange".
+2. Drag the icons around, or use the little arrows under each one. Press "Done" when you like it.
+   Your order is remembered in this browser.
+3. To make it the order for everyone who visits: press "Arrange", then "Save for everyone".
+   It downloads a new games.js. Put that file in this folder, replacing the old games.js.
+   (You can also change the order by moving the games around inside games.js.)
+
+To rename a game file: you don't need to. Update Games.bat renames every game's file to a number
+(1.html, 2.html, 3.html ...) and gives its picture the same number (1.png, 2.png ...).
+The display name you see on the site is the "title" in games.js, so it stays the same.
+Once a game has its number, it is never renamed again. A new game gets the next free number.
+If you rename a numbered file by hand, the update recognises it by what is inside the file
+and gives it its old number back.
+To change a display name, edit its "title" in games.js. Names are stored as separate letters,
+for example ["S","l","o","p","e"], with " " between words. The site joins them back together.
+The update does this for new games automatically.
+
+NOTE: if the site is already uploaded somewhere, upload the renamed Game and Icons folders and the
+new games.js together after running the update.
+
+Good to know
+- The update keeps the order of your games and anything you changed in games.js
+  (title, credit, tags, and so on). New games are added at the end.
+  To change the order, move the games around in games.js.
+- If a game has no matching icon, its tile shows the first letter of its name.
+  Add a picture with a similar name and run the update again.
+- If exactly one new game has no icon and exactly one icon is unused, the update pairs them
+  and tells you. Check it looks right.
+- A web page cannot look inside folders on its own, which is why step 3 is needed.
+- Wurst Client has "iconBg": "#FFFFFF" in games.js. That gives a see-through icon a white
+  background instead of the butter colour. You can add it to any game.
