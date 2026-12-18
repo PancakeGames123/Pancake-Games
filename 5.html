@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+<head>
+ <meta charset="utf-8">
+ <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+ <!-- WHERE THE GAME FILES LIVE ON THE WEB (replace PancakeGames123 / slope-files if yours are different; keep the trailing slash) -->
+ <base href="https://cdn.jsdelivr.net/gh/PancakeGames123/slope-files@main/">
+ <title>Slope</title>
+ <style>
+  html,
+  body {
+   background: #000;
+   width: 100%;
+   height: 100%;
+   overflow: visible;
+   padding: 0;
+   margin: 0;
+  }
+
+  div#gameContainer {
+   background: transparent !important;
+   position: absolute;
+  }
+
+  div#gameContainer canvas {
+   position: absolute;
+  }
+
+  div#gameContainer canvas[data-pixel-art="true"] {
+   position: absolute;
+   image-rendering: optimizeSpeed;
+   image-rendering: -webkit-crisp-edges;
+   image-rendering: -moz-crisp-edges;
+   image-rendering: -o-crisp-edges;
+   image-rendering: crisp-edges;
+   image-rendering: -webkit-optimize-contrast;
+   image-rendering: optimize-contrast;
+   image-rendering: pixelated;
+   -ms-interpolation-mode: nearest-neighbor;
+  }
+
+  #unity-loading-bar {
+   position: absolute;
+   left: 50%;
+   top: 50%;
+   transform: translate(-50%, -50%);
+   display: block
+  }
+
+  #unity-logo {
+   width: 154px;
+   height: 130px;
+   background: url('unity-logo-dark.png') no-repeat center
+  }
+
+  #unity-progress-bar-empty {
+   width: 141px;
+   height: 18px;
+   margin-top: 10px;
+   background: url('progress-bar-empty-dark.png') no-repeat center
+  }
+
+  #unity-progress-bar-full {
+   width: 0%;
+   height: 18px;
+   margin-top: 10px;
+   background: url('progress-bar-full-dark.png') no-repeat center
+  }
+
+  #unity-error {
+   color: #fff;
+   font: 14px sans-serif;
+   max-width: 320px;
+   margin-top: 14px;
+   text-align: center;
+  }
+ </style>
+ <script>
+  /* stops the arrow keys and space from scrolling the page when the game is embedded (same code the game's page used) */
+  !function(){if(window.self!==window.top){var o={Space:!0,ArrowUp:!0,ArrowDown:!0,ArrowLeft:!0,ArrowRight:!0};window.addEventListener("keydown",(function(n){o[n.code]&&n.preventDefault()}),!1)}}();
+ </script>
+</head>
+
+<body>
+ <div id="gameContainer">
+  <canvas id="unity-canvas" data-pixel-art=""></canvas>
+  <div id="unity-loading-bar">
+   <div id="unity-logo"></div>
+   <div id="unity-progress-bar-empty">
+    <div id="unity-progress-bar-full"></div>
+   </div>
+   <div id="unity-error"></div>
+  </div>
+ </div>
+
+ <script src="output_2022_version.loader.js"></script>
+ <script>
+  var loadingBar = document.querySelector("#unity-loading-bar");
+  var progressBarFull = document.querySelector("#unity-progress-bar-full");
+  var canvas = document.querySelector("#unity-canvas");
+  var logo = document.querySelector("#unity-logo");
+  var myGameInstance = null;
+
+  /* The game files are stored on the web gzip-compressed (the wasm is 29 MB uncompressed, 8 MB compressed).
+     They are downloaded and unpacked here, then handed to the game's own loader. */
+  var FILES = {
+   data:      { name: "output_2022_version.data.gz",      gz: 2478882, raw: 6702192,  mime: "application/octet-stream" },
+   framework: { name: "output_2022_version.framework.gz", gz: 83424,   raw: 388612,   mime: "text/javascript" },
+   wasm:      { name: "output_2022_version.wasm.gz",      gz: 8264077, raw: 29081947, mime: "application/wasm" }
+  };
+  var dlTotal = FILES.data.gz + FILES.framework.gz + FILES.wasm.gz, dlDone = 0;
+  var DOWNLOAD_SHARE = 0.8;   /* the bar fills 80% while downloading, the rest while the game starts */
+
+  function showError(e) {
+   console.error(e);
+   document.getElementById("unity-error").textContent = "Could not load the game: " + (e && e.message ? e.message : e);
+  }
+
+  function fetchFile(f) {
+   function attempt(n) {
+    var got = 0, chunks = [];
+    return fetch(f.name).then(function (r) {
+     if (!r.ok) throw new Error("HTTP " + r.status + " for " + f.name);
+     var reader = r.body.getReader();
+     return (function pump() {
+      return reader.read().then(function (x) {
+       if (x.done) return;
+       chunks.push(x.value); got += x.value.length; dlDone += x.value.length;
+       progressBarFull.style.width = (DOWNLOAD_SHARE * 100 * dlDone / dlTotal) + "%";
+       return pump();
+      });
+     })();
+    }).then(function () {
+     if (got !== f.gz) throw new Error("wrong size for " + f.name + " (" + got + " instead of " + f.gz + ")");
+     return new Blob(chunks);
+    }, function (err) {
+     dlDone -= got;
+     if (n >= 2) throw err;
+     return new Promise(function (res) { setTimeout(res, 800 * (n + 1)); }).then(function () { return attempt(n + 1); });
+    });
+   }
+   return attempt(0).then(function (blob) {
+    return new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).blob();
+   }).then(function (blob) {
+    if (blob.size !== f.raw) throw new Error("unpacked size mismatch for " + f.name);
+    return URL.createObjectURL(new Blob([blob], { type: f.mime }));
+   });
+  }
+
+  function progressHandler(progress) {
+   var percent = (DOWNLOAD_SHARE + (1 - DOWNLOAD_SHARE) * progress) * 100 + "%";
+   progressBarFull.style.width = percent;
+  }
+
+  var scaleToFit = true;
+
+  function onResize() {
+   var container = canvas.parentElement;
+   var w;
+   var h;
+
+   if (scaleToFit) {
+    w = window.innerWidth;
+    h = window.innerHeight;
+
+    var isMobileOrTablet = /Mobi|Android|iPhone|iPad|iPod|Tablet|Silk/i.test(navigator.userAgent);
+    var r = isMobileOrTablet ? window.innerHeight / window.innerWidth : 600 / 960;
+
+    if (w * r > window.innerHeight) {
+     w = Math.min(w, Math.ceil(h / r));
+    }
+    h = Math.floor(w * r);
+   } else {
+    w = 960;
+    h = 600;
+   }
+
+   container.style.width = canvas.style.width = w + "px";
+   container.style.height = canvas.style.height = h + "px";
+   container.style.top = Math.floor((window.innerHeight - h) / 2) + "px";
+   container.style.left = Math.floor((window.innerWidth - w) / 2) + "px";
+   logo.style.left = Math.floor((w - 154) / 2) + "px"; // 154 is the width of the logo
+   logo.style.top = Math.floor((h - 130) / 3) + "px"; // 130 is the height of the logo, divided by 3 for 33
+  }
+
+  Promise.all([fetchFile(FILES.data), fetchFile(FILES.framework), fetchFile(FILES.wasm)]).then(function (urls) {
+   var config = {
+    dataUrl: urls[0],
+    frameworkUrl: urls[1],
+    codeUrl: urls[2],
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "Y8",
+    productName: "Slope",
+    productVersion: "1.3",
+   };
+   return createUnityInstance(canvas, config, progressHandler);
+  }).then(function (instance) {
+   loadingBar.style.display = 'none';
+   myGameInstance = instance;
+   canvas = instance.Module.canvas;
+   onResize();
+  }).catch(showError);
+  window.addEventListener('resize', onResize);
+  onResize();
+
+  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+   // Mobile device style: fill the whole browser client area with the game canvas:
+   const meta = document.createElement('meta');
+   meta.name = 'viewport';
+   meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+   document.getElementsByTagName('head')[0].appendChild(meta);
+  }
+
+  /* ---- the game's page-side helper functions (from its original page). Ads are not loaded here, so
+     an interstitial ad simply does not appear, and a rewarded ad is reported as "none available". ---- */
+  function showNextAd() { /* no ad to show: the game just carries on */ }
+  function showReward() { noRewardAdsAvailable(); }
+  function noRewardAdsAvailable() { if (myGameInstance) myGameInstance.SendMessage('Canvas', 'NoRewardedAdsTryLater'); }
+  function cancelReward() {
+   if (!myGameInstance) return;
+   myGameInstance.SendMessage('Canvas', 'resumeGameRewarded');
+   myGameInstance.SendMessage('Canvas', 'rewardAdsCanceled');
+  }
+  function gainReward() {
+   if (!myGameInstance) return;
+   myGameInstance.SendMessage('Canvas', 'resumeGameRewarded');
+   myGameInstance.SendMessage('Canvas', 'rewardAdsCompleted');
+  }
+  function passBeforeAdData() { if (myGameInstance) myGameInstance.SendMessage('Canvas', 'pauseGame'); }
+  function adBreakDoneData() { if (myGameInstance) myGameInstance.SendMessage('Canvas', 'resumeGame'); }
+ </script>
+</body>
+
+</html>
